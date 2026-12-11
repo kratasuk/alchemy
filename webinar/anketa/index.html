@@ -174,7 +174,7 @@ const QUESTIONS = [
     { v: 'role_ceiling', t: 'Внутри текущей роли расти дальше некуда – упёрлась в потолок' },
     { v: 'operational_lock', t: 'Всё держится на мне – не могу выйти из операционки или делегировать' },
     { v: 'meaning_lost', t: 'Не вижу смысла в том, что делаю – радости и драйва стало мало' },
-    { v: 'not_relevant', t: 'Работа сейчас не актуальна' }
+    { v: 'not_relevant', t: 'Работа сейчас не актуальна', solo: true }
   ]},
   { id: 'income', q: 'Ваш средний доход в месяц', options: [
     { v: 'under_100', t: 'Меньше 100 тысяч ₽' },
@@ -275,6 +275,16 @@ function pick(item, value, label) {
     const at = list.indexOf(value);
     if (at >= 0) { list.splice(at, 1); label.classList.remove('on'); }
     else {
+      // Вариант «не актуально» (solo) не сочетается с остальными: выбор одного снимает другие.
+      const solo = new Set(item.options.filter((o) => o.solo).map((o) => o.v));
+      const keep = solo.has(value) ? [] : list.filter((v) => !solo.has(v));
+      if (keep.length !== list.length) {
+        list.length = 0; list.push(...keep);
+        el.qOptions.querySelectorAll('.option').forEach((o) => {
+          const v = o.querySelector('input')?.value;
+          o.classList.toggle('on', list.includes(v));
+        });
+      }
       if (list.length >= (item.max || 2)) { el.err.textContent = 'Можно выбрать не больше ' + (item.max || 2); return; }
       list.push(value); label.classList.add('on');
     }

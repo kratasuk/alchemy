@@ -39,7 +39,8 @@ async function sendTg(chatId, text) {
 
 export default async function handler(req, res) {
   const id = String(req.query?.id || '').replace(/[^a-zA-Z0-9_-]/g, '');
-  if (!id) return res.status(400).json({ error: 'нет id' });
+  // broadcast.passport это паспорт ветки, а не рассылка.
+  if (!id || id === 'passport') return res.status(400).json({ error: 'нет id' });
   if (!skvConfigured() || !TG_BOT_TOKEN) return res.status(500).json({ error: 'не настроено' });
 
   const key = `broadcast.${id}`;
@@ -79,6 +80,11 @@ export default async function handler(req, res) {
       else {
         failed++;
         await redis.hset(failHash, { [chatId]: String(r.description || 'error').slice(0, 120) });
+        // Бот заблокирован или аккаунт удалён: человек больше не получатель, отмечаем на карточке.
+        if (r.error_code === 403) {
+          await patchNode({ key: `people.tg${chatId}`, fields: { subscribed: '0', unsubscribed: new Date().toISOString() } })
+            .catch((e) => console.error('unsubscribe patch failed:', e?.message || e));
+        }
       }
     }));
     const wait = 1000 - (Date.now() - tick);
