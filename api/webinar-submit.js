@@ -60,6 +60,15 @@ function shortToken() {
   return 'w' + crypto.randomBytes(8).toString('base64url');
 }
 
+// Сложности в работе: не больше двух, в порядке вариантов анкеты, чтобы один набор
+// не записывался двумя способами; «не актуально» вместе с настоящей сложностью отбрасываем.
+function workPain(list) {
+  const order = Object.keys(LABELS.work_pain);
+  let v = [...new Set(Array.isArray(list) ? list : String(list || '').split(' '))].filter((x) => order.includes(x));
+  if (v.length > 1) v = v.filter((x) => x !== 'not_relevant');
+  return v.sort((x, y) => order.indexOf(x) - order.indexOf(y)).slice(0, 2).join(' ');
+}
+
 // Поля регистрации в SKV: и коды (для выборок), и подписи (чтобы читалось глазами).
 function skvFields(a, token) {
   return {
@@ -73,7 +82,7 @@ function skvFields(a, token) {
     gap: a.gap,
     energy: a.energy,
     prof: a.prof,
-    work_pain: (a.work_pain || []).join(' '),
+    work_pain: workPain(a.work_pain),
     income: a.income,
     relations: a.relations,
     family: a.family,
