@@ -28,13 +28,27 @@ const TIME_BUDGET_MS = 48000;
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
+// Сетевой сбой (ECONNRESET и т.п.) не должен ронять весь вызов: 11.12 пять
+// вызовов упали целиком, и у занятых в них людей не осталось следа, дошло или нет.
+// Сбой повторяем один раз, второй сбой пишем в failed как обычную ошибку.
+async function sendTgOnce(chatId, text) {
+  try {
+    const res = await fetch(`https://api.telegram.org/bot${TG_BOT_TOKEN}/sendMessage`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ chat_id: chatId, text, disable_web_page_preview: false })
+    });
+    return await res.json().catch(() => ({ ok: false, description: `HTTP ${res.status}` }));
+  } catch (e) {
+    return { ok: false, network: true, description: `network: ${e?.cause?.code || e?.message || e}` };
+  }
+}
+
 async function sendTg(chatId, text) {
-  const res = await fetch(`https://api.telegram.org/bot${TG_BOT_TOKEN}/sendMessage`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ chat_id: chatId, text, disable_web_page_preview: false })
-  });
-  return res.json().catch(() => ({ ok: false, description: `HTTP ${res.status}` }));
+  const r = await sendTgOnce(chatId, text);
+  if (!r.network) return r;
+  await sleep(1500);
+  return sendTgOnce(chatId, text);
 }
 
 export default async function handler(req, res) {
